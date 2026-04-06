@@ -27,7 +27,7 @@ def run_parse_file(path: str, expect_count: int | None) -> list:
     return rows
 
 
-def run_selenium() -> None:
+def run_selenium(source_station: str, destination_station: str, date: str) -> None:
     driver = webdriver.Firefox()
     try:
         driver.get("https://www.amtrak.com/home")
@@ -43,9 +43,11 @@ def run_selenium() -> None:
             EC.presence_of_element_located((By.CSS_SELECTOR, ".station-input"))
         )
 
-        driver.find_element(By.ID, "am-form-field-control-0").send_keys("SYR")
-        driver.find_element(By.ID, "am-form-field-control-2").send_keys("NYP")
-        driver.find_element(By.ID, "am-form-field-control-4").send_keys("04/16/2026")
+        driver.find_element(By.ID, "am-form-field-control-0").send_keys(source_station)
+        driver.find_element(By.ID, "am-form-field-control-2").send_keys(
+            destination_station
+        )
+        driver.find_element(By.ID, "am-form-field-control-4").send_keys(date)
 
         find_trains_button = WebDriverWait(driver, 10).until(
             EC.element_to_be_clickable((By.CLASS_NAME, "search-btn"))
@@ -80,6 +82,24 @@ def main() -> None:
         default=None,
         help="If set, exit with error unless exactly this many trains are parsed.",
     )
+    parser.add_argument(
+        "--source-station",
+        default=None,
+        metavar="ORIGIN",
+        help="Origin station code or search text (example: SYR).",
+    )
+    parser.add_argument(
+        "--destination-station",
+        default=None,
+        metavar="DEST",
+        help="Destination station code or search text (example: NYP).",
+    )
+    parser.add_argument(
+        "--date",
+        default=None,
+        metavar="DATE",
+        help="Travel date for the date field, e.g. MM/DD/YYYY (example: 04/16/2026).",
+    )
     args = parser.parse_args()
 
     if args.html_file:
@@ -90,7 +110,21 @@ def main() -> None:
                 "--expect-count applies only with --html-file; ignoring",
                 file=sys.stderr,
             )
-        run_selenium()
+        missing = [
+            name
+            for name, val in (
+                ("--source-station", args.source_station),
+                ("--destination-station", args.destination_station),
+                ("--date", args.date),
+            )
+            if not val
+        ]
+        if missing:
+            parser.error(
+                "the following arguments are required for a live search: "
+                + ", ".join(missing)
+            )
+        run_selenium(args.source_station, args.destination_station, args.date)
 
 
 if __name__ == "__main__":
