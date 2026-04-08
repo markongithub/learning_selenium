@@ -1,6 +1,7 @@
 import argparse
 import json
 import sys
+from datetime import datetime, time
 
 from selenium import webdriver
 from selenium.common.exceptions import ElementClickInterceptedException
@@ -95,6 +96,44 @@ def run_selenium(source_station: str, destination_station: str, date: str) -> li
         driver.quit()
 
 
+def _parse_clock_time(raw: str) -> time | None:
+    text = (raw or "").strip()
+    if not text:
+        return None
+    for fmt in ("%H:%M", "%I:%M %p", "%I:%M%p"):
+        try:
+            return datetime.strptime(text, fmt).time()
+        except ValueError:
+            pass
+    return None
+
+
+def filter_trains(
+    trains: list,
+    earliest_time: str | None,
+    latest_time: str | None,
+    maximum_price: float | None,
+) -> list:
+    earliest_t = _parse_clock_time(earliest_time or "")
+    latest_t = _parse_clock_time(latest_time or "")
+
+    filtered_trains = []
+    for train in trains:
+        departs_t = _parse_clock_time(train.get("departs", ""))
+        if earliest_t and departs_t and departs_t < earliest_t:
+            continue
+        if latest_t and departs_t and departs_t > latest_t:
+            continue
+        if (
+            maximum_price is not None
+            and train.get("lowest_price_usd") is not None
+            and train["lowest_price_usd"] > maximum_price
+        ):
+            continue
+        filtered_trains.append(train)
+    return filtered_trains
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(
         description="Amtrak fare search (Selenium) or parse saved Select Train HTML.",
@@ -172,8 +211,10 @@ def main() -> None:
                 + ", ".join(missing)
             )
         rows = run_selenium(args.source_station, args.destination_station, args.date)
-
-    print(json.dumps(rows, indent=2))
+    filtered_rows = filter_trains(
+        rows, args.earliest_time, args.latest_time, args.maximum_price
+    )
+    print(json.dumps(filtered_rows, indent=2))
 
 
 if __name__ == "__main__":
