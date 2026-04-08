@@ -110,19 +110,19 @@ def _parse_clock_time(raw: str) -> time | None:
 
 def filter_trains(
     trains: list,
-    earliest_time: str | None,
-    latest_time: str | None,
+    earliest_arrival: str | None,
+    latest_arrival: str | None,
     maximum_price: float | None,
 ) -> list:
-    earliest_t = _parse_clock_time(earliest_time or "")
-    latest_t = _parse_clock_time(latest_time or "")
+    earliest_t = _parse_clock_time(earliest_arrival or "")
+    latest_t = _parse_clock_time(latest_arrival or "")
 
     filtered_trains = []
     for train in trains:
-        departs_t = _parse_clock_time(train.get("departs", ""))
-        if earliest_t and departs_t and departs_t < earliest_t:
+        arrives_t = _parse_clock_time(train.get("arrives", ""))
+        if earliest_t and arrives_t and arrives_t < earliest_t:
             continue
-        if latest_t and departs_t and departs_t > latest_t:
+        if latest_t and arrives_t and arrives_t > latest_t:
             continue
         if (
             maximum_price is not None
@@ -168,16 +168,16 @@ def main() -> None:
         help="Travel date for the date field, e.g. MM/DD/YYYY (example: 04/16/2026).",
     )
     parser.add_argument(
-        "--earliest-time",
+        "--earliest-arrival",
         default=None,
         metavar="TIME",
-        help="Earliest departure time filter placeholder (example: 07:00).",
+        help="Earliest arrival time filter placeholder (example: 07:00).",
     )
     parser.add_argument(
-        "--latest-time",
+        "--latest-arrival",
         default=None,
         metavar="TIME",
-        help="Latest departure time filter placeholder (example: 21:30).",
+        help="Latest arrival time filter placeholder (example: 21:30).",
     )
     parser.add_argument(
         "--maximum-price",
@@ -212,7 +212,7 @@ def main() -> None:
             )
         rows = run_selenium(args.source_station, args.destination_station, args.date)
     filtered_rows = filter_trains(
-        rows, args.earliest_time, args.latest_time, args.maximum_price
+        rows, args.earliest_arrival, args.latest_arrival, args.maximum_price
     )
     print(json.dumps(filtered_rows, indent=2))
 
