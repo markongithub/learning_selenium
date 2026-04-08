@@ -128,6 +128,25 @@ def main() -> None:
         metavar="DATE",
         help="Travel date for the date field, e.g. MM/DD/YYYY (example: 04/16/2026).",
     )
+    parser.add_argument(
+        "--earliest-time",
+        default=None,
+        metavar="TIME",
+        help="Earliest departure time filter placeholder (example: 07:00).",
+    )
+    parser.add_argument(
+        "--latest-time",
+        default=None,
+        metavar="TIME",
+        help="Latest departure time filter placeholder (example: 21:30).",
+    )
+    parser.add_argument(
+        "--maximum-price",
+        type=float,
+        default=None,
+        metavar="USD",
+        help="Maximum price filter placeholder in USD (example: 120).",
+    )
     args = parser.parse_args()
 
     if args.html_file:
