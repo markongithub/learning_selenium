@@ -3,6 +3,7 @@ import json
 import sys
 
 from selenium import webdriver
+from selenium.common.exceptions import ElementClickInterceptedException
 from selenium.webdriver.common.by import By
 from selenium.webdriver.support import expected_conditions as EC
 from selenium.webdriver.support.ui import WebDriverWait
@@ -17,7 +18,6 @@ def run_parse_file(path: str, expect_count: int | None) -> list:
     if not rows:
         print("parse_trains_from_html: no train cards found", file=sys.stderr)
         sys.exit(1)
-    print(json.dumps(rows, indent=2))
     if expect_count is not None and len(rows) != expect_count:
         print(
             f"expected {expect_count} trains, got {len(rows)}",
@@ -27,7 +27,7 @@ def run_parse_file(path: str, expect_count: int | None) -> list:
     return rows
 
 
-def run_selenium(source_station: str, destination_station: str, date: str) -> None:
+def run_selenium(source_station: str, destination_station: str, date: str) -> list:
     driver = webdriver.Firefox()
     try:
         driver.get("https://www.amtrak.com/home")
@@ -58,11 +58,39 @@ def run_selenium(source_station: str, destination_station: str, date: str) -> No
             EC.presence_of_element_located((By.CSS_SELECTOR, "am-journey-card"))
         )
 
-        rows = parse_trains_from_html(driver.page_source)
+        rows = []
+        while True:
+            current_cards = driver.find_elements(By.CSS_SELECTOR, "am-journey-card")
+            rows.extend(parse_trains_from_html(driver.page_source))
+
+            next_buttons = driver.find_elements(
+                By.CSS_SELECTOR,
+                "li.pagination-next[aria-disabled='false'] a.page-link",
+            )
+            if not next_buttons:
+                break
+
+            next_button = next_buttons[0]
+            # Keep paginator away from Amtrak's sticky bottom CTA bar.
+            driver.execute_script(
+                "arguments[0].scrollIntoView({block: 'center', inline: 'nearest'});",
+                next_button,
+            )
+            try:
+                next_button.click()
+            except ElementClickInterceptedException:
+                # Fallback when fixed overlays still intercept pointer events.
+                driver.execute_script("arguments[0].click();", next_button)
+            if current_cards:
+                WebDriverWait(driver, 20).until(EC.staleness_of(current_cards[0]))
+            WebDriverWait(driver, 20).until(
+                EC.presence_of_element_located((By.CSS_SELECTOR, "am-journey-card"))
+            )
+
         if not rows:
             print("parse_trains_from_html: no train cards found", file=sys.stderr)
             sys.exit(1)
-        print(json.dumps(rows, indent=2))
+        return rows
     finally:
         driver.quit()
 
@@ -103,7 +131,7 @@ def main() -> None:
     args = parser.parse_args()
 
     if args.html_file:
-        run_parse_file(args.html_file, args.expect_count)
+        rows = run_parse_file(args.html_file, args.expect_count)
     else:
         if args.expect_count is not None:
             print(
@@ -124,7 +152,9 @@ def main() -> None:
                 "the following arguments are required for a live search: "
                 + ", ".join(missing)
             )
-        run_selenium(args.source_station, args.destination_station, args.date)
+        rows = run_selenium(args.source_station, args.destination_station, args.date)
+
+    print(json.dumps(rows, indent=2))
 
 
 if __name__ == "__main__":
