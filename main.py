@@ -1,11 +1,13 @@
 import argparse
 import json
 import sys
+from time import sleep
 from datetime import datetime, time
 
 from selenium import webdriver
 from selenium.common.exceptions import ElementClickInterceptedException
 from selenium.webdriver.common.by import By
+from selenium.webdriver.firefox.options import Options
 from selenium.webdriver.support import expected_conditions as EC
 from selenium.webdriver.support.ui import WebDriverWait
 
@@ -28,8 +30,13 @@ def run_parse_file(path: str, expect_count: int | None) -> list:
     return rows
 
 
-def run_selenium(source_station: str, destination_station: str, date: str) -> list:
-    driver = webdriver.Firefox()
+def run_selenium(
+    source_station: str, destination_station: str, date: str, headless: bool = False
+) -> list:
+    options = Options()
+    if headless:
+        options.add_argument("--headless")
+    driver = webdriver.Firefox(options=options)
     try:
         driver.get("https://www.amtrak.com/home")
 
@@ -53,6 +60,7 @@ def run_selenium(source_station: str, destination_station: str, date: str) -> li
         find_trains_button = WebDriverWait(driver, 10).until(
             EC.element_to_be_clickable((By.CLASS_NAME, "search-btn"))
         )
+        sleep(1)
         find_trains_button.click()
 
         WebDriverWait(driver, 60).until(
@@ -186,6 +194,12 @@ def main() -> None:
         metavar="USD",
         help="Maximum price filter placeholder in USD (example: 120).",
     )
+    parser.add_argument(
+        "--headless",
+        action="store_true",
+        default=False,
+        help="Run Firefox without a visible window.",
+    )
     args = parser.parse_args()
 
     if args.html_file:
@@ -210,7 +224,12 @@ def main() -> None:
                 "the following arguments are required for a live search: "
                 + ", ".join(missing)
             )
-        rows = run_selenium(args.source_station, args.destination_station, args.date)
+        rows = run_selenium(
+            args.source_station,
+            args.destination_station,
+            args.date,
+            headless=args.headless,
+        )
     filtered_rows = filter_trains(
         rows, args.earliest_arrival, args.latest_arrival, args.maximum_price
     )
