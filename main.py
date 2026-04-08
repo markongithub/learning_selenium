@@ -1,5 +1,7 @@
 import argparse
 import json
+import os
+import requests
 import sys
 from time import sleep
 from datetime import datetime, time
@@ -142,6 +144,35 @@ def filter_trains(
     return filtered_trains
 
 
+def _format_message(trains: list, date: str) -> str:
+    message = ""
+    for train in trains:
+        message += f"Train {train['train_number']} {train['train_name']} departing {train['departs']} and arriving {train['arrives']} on {date} is now available for ${train['lowest_price_usd']}. "
+    return message
+
+
+def send_alert(message: str, routing_key: str) -> None:
+    url = "https://events.pagerduty.com/v2/enqueue"
+    headers = {"Content-Type": "application/json"}
+
+    payload = {
+        "routing_key": routing_key,
+        "event_action": "trigger",
+        "payload": {
+            "summary": message,
+            "source": "Amtrak Fare Search",
+            "severity": "critical",
+        },
+    }
+
+    response = requests.post(url, headers=headers, data=json.dumps(payload))
+
+    if response.status_code == 202:
+        print("Notification successfully sent to PagerDuty.")
+    else:
+        print(f"Failed to send notification: {response.text}")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(
         description="Amtrak fare search (Selenium) or parse saved Select Train HTML.",
@@ -233,7 +264,10 @@ def main() -> None:
     filtered_rows = filter_trains(
         rows, args.earliest_arrival, args.latest_arrival, args.maximum_price
     )
-    print(json.dumps(filtered_rows, indent=2))
+    message = _format_message(filtered_rows, args.date)
+    print(message)
+    if filtered_rows and os.getenv("PAGERDUTY_ROUTING_KEY"):
+        send_alert(message, os.getenv("PAGERDUTY_ROUTING_KEY"))
 
 
 if __name__ == "__main__":
