@@ -265,7 +265,10 @@ def main() -> None:
         rows, args.earliest_arrival, args.latest_arrival, args.maximum_price
     )
     message = _format_message(filtered_rows, args.date)
-    print(message)
+    if filtered_rows:
+        print(message)
+    else:
+        print("No trains found within filters.")
     if filtered_rows and os.getenv("PAGERDUTY_ROUTING_KEY"):
         send_alert(message, os.getenv("PAGERDUTY_ROUTING_KEY"))
 
