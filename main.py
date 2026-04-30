@@ -10,6 +10,7 @@ from selenium import webdriver
 from selenium.common.exceptions import ElementClickInterceptedException
 from selenium.webdriver.common.by import By
 from selenium.webdriver.firefox.options import Options
+from selenium.webdriver.firefox.service import Service
 from selenium.webdriver.support import expected_conditions as EC
 from selenium.webdriver.support.ui import WebDriverWait
 
@@ -38,15 +39,21 @@ def run_selenium(
     options = Options()
     if headless:
         options.add_argument("--headless")
-    driver = webdriver.Firefox(options=options)
+        # options.binary_location = "/snap/bin/geckodriver" # /snap/firefox/8247/usr/lib/firefox/geckodriver"
+    service = Service(executable_path="/snap/firefox/8247/usr/lib/firefox/geckodriver")
+    print("Initializing webdriver.Firefox...")
+    driver = webdriver.Firefox(options=options, service=service)
+    print("Initialized webdriver.Firefox...")
     try:
         driver.get("https://www.amtrak.com/home")
 
+        print("Loaded the first page. Now waiting for reject button...")
         reject_button = WebDriverWait(driver, 10).until(
             EC.element_to_be_clickable(
                 (By.XPATH, "//button[contains(text(), 'Reject All')]")
             )
         )
+        print("About to click the reject button...")
         reject_button.click()
 
         WebDriverWait(driver, 10).until(
